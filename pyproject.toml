@@ -1,0 +1,42 @@
+[project]
+name = "whisper-web"
+version = "0.1.0"
+description = "Whisper ASR Web Service"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi>=0.109.0",
+    "uvicorn[standard]>=0.27.0",
+    "python-multipart>=0.0.9",
+    "websockets>=12.0",
+    "faster-whisper>=1.0.0",
+    "tqdm>=4.66.0",
+    "opencv-python>=4.9.0",
+    "numpy>=1.26.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "black>=24.0.0",
+    "ruff>=0.2.0",
+]
+
+# 移除 [build-system] 部分，或设置为无操作
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# 明确指定不构建任何包，只是管理依赖
+py-modules = []
+
+[tool.uv]
+python-downloads = "automatic"
+
+[tool.black]
+line-length = 100
+target-version = ['py310']
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]

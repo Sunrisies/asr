@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Whisper ASR - 智能语音识别</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            300: '#a5b4fc',
+                            400: '#818cf8',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            800: '#3730a3',
+                            900: '#312e81',
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'shimmer': 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '-200% 0' },
+                            '100%': { backgroundPosition: '200% 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .progress-shimmer {
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen font-sans text-gray-800 overflow-hidden">
+
+    <!-- 顶部导航 -->
+    <nav class="bg-white/10 backdrop-blur-md border-b border-white/20">
+        <div class="max-w-7xl mx-auto px-6 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-lg">
+                        <svg class="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">Whisper ASR</h1>
+                        <p class="text-xs text-white/70">高性能语音识别服务</p>
+                    </div>
+                </div>
+                <div id="gpu-badge" class="hidden px-3 py-1 bg-green-500/20 text-green-300 rounded-full text-xs font-medium border border-green-500/30">
+                    🚀 GPU 加速中
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="max-w-7xl mx-auto px-6 py-6 h-[calc(100vh-80px)]">
+        
+        <!-- 上传区域 (初始显示) -->
+        <div id="upload-section" class="h-full flex items-center justify-center">
+            <div class="w-full max-w-2xl">
+                <div 
+                    id="drop-zone"
+                    class="glass-panel rounded-3xl p-12 text-center cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:shadow-2xl group"
+                    onclick="document.getElementById('file-input').click()"
+                >
+                    <input type="file" id="file-input" class="hidden" accept="audio/*,video/*" onchange="handleFile(this.files[0])">
+                    
+                    <div class="w-24 h-24 bg-primary-100 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:bg-primary-200 transition-colors">
+                        <svg class="w-12 h-12 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                    </div>
+                    
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">上传音频或视频</h2>
+                    <p class="text-gray-500 mb-6">支持 MP3, MP4, WAV, M4A, FLAC 等格式</p>
+                    
+                    <div class="flex items-center justify-center gap-2 text-sm text-gray-400">
+                        <span>点击选择文件</span>
+                        <span class="w-1 h-1 bg-gray-400 rounded-full"></span>
+                        <span>或拖拽到此处</span>
+                    </div>
+                    
+                    <div class="mt-6 text-xs text-gray-400">
+                        最大支持 500MB · 自动识别语言 · GPU 加速处理
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 处理中界面 (左右布局) -->
+        <div id="processing-section" class="hidden h-full grid grid-cols-12 gap-6">
+            
+            <!-- 左侧：进度与统计 (5列) -->
+            <div class="col-span-5 flex flex-col gap-6">
+                
+                <!-- 文件信息卡片 -->
+                <div class="glass-panel rounded-2xl p-6">
+                    <div class="flex items-start justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                                <svg class="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 id="filename-display" class="font-semibold text-gray-800 truncate max-w-[200px]">-</h3>
+                                <p id="filesize-display" class="text-sm text-gray-500">-</p>
+                            </div>
+                        </div>
+                        <button onclick="resetApp()" class="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    
+                    <!-- 进度条 -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm">
+                            <span id="status-text" class="font-medium text-primary-600">准备转录...</span>
+                            <span id="percent-text" class="font-bold text-gray-800">0%</span>
+                        </div>
+                        <div class="h-3 bg-gray-200 rounded-full overflow-hidden">
+                            <div id="progress-bar" class="h-full bg-gradient-to-r from-primary-500 to-primary-600 rounded-full transition-all duration-300 relative" style="width: 0%">
+                                <div class="progress-shimmer absolute inset-0"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 统计网格 -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="glass-panel rounded-2xl p-5 text-center">
+                        <div id="stat-lang" class="text-3xl font-bold text-primary-600 mb-1">-</div>
+                        <div class="text-sm text-gray-500">识别语言</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-5 text-center">
+                        <div id="stat-duration" class="text-3xl font-bold text-primary-600 mb-1">-</div>
+                        <div class="text-sm text-gray-500">音频时长</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-5 text-center">
+                        <div id="stat-segments" class="text-3xl font-bold text-primary-600 mb-1">-</div>
+                        <div class="text-sm text-gray-500">字幕条数</div>
+                    </div>
+                    <div class="glass-panel rounded-2xl p-5 text-center">
+                        <div id="stat-speed" class="text-3xl font-bold text-primary-600 mb-1">-</div>
+                        <div class="text-sm text-gray-500">实时倍数</div>
+                    </div>
+                </div>
+
+                <!-- 处理时间 -->
+                <div class="glass-panel rounded-2xl p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="text-sm text-gray-500">处理用时</div>
+                            <div id="stat-time" class="text-lg font-semibold text-gray-800">-</div>
+                        </div>
+                    </div>
+                    <div id="processing-badge" class="px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-xs font-medium animate-pulse">
+                        处理中...
+                    </div>
+                </div>
+
+                <!-- 下载按钮 (完成后显示) -->
+                <div id="download-section" class="hidden glass-panel rounded-2xl p-6">
+                    <h4 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        下载字幕文件
+                    </h4>
+                    <div class="grid grid-cols-2 gap-3" id="download-buttons">
+                        <!-- 动态生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：实时预览 (7列) -->
+            <div class="col-span-7 glass-panel rounded-2xl flex flex-col overflow-hidden">
+                <div class="p-5 border-b border-gray-100 flex items-center justify-between bg-white/50">
+                    <h3 class="font-semibold text-gray-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        实时转录预览
+                    </h3>
+                    <span id="preview-count" class="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs font-medium">0 条</span>
+                </div>
+                
+                <div id="preview-list" class="flex-1 overflow-y-auto p-5 space-y-3 hide-scrollbar">
+                    <!-- 动态添加片段 -->
+                    <div id="empty-state" class="h-full flex flex-col items-center justify-center text-gray-400">
+                        <svg class="w-16 h-16 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                        </svg>
+                        <p>等待转录开始...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let currentFile = null;
+        let currentJobId = null;
+        let ws = null;
+        let startTime = null;
+        let timerInterval = null;
+
+        // 拖拽上传
+        const dropZone = document.getElementById('drop-zone');
+        
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+        });
+        
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.add('scale-105', 'shadow-2xl'), false);
+        });
+        
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, () => dropZone.classList.remove('scale-105', 'shadow-2xl'), false);
+        });
+        
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (files.length) handleFile(files[0]);
+        });
+
+        function formatTime(seconds) {
+            if (!seconds || seconds === 0) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function handleFile(file) {
+            if (!file) return;
+            currentFile = file;
+            
+            // 显示处理界面
+            document.getElementById('upload-section').classList.add('hidden');
+            document.getElementById('processing-section').classList.remove('hidden');
+            
+            // 更新文件信息
+            document.getElementById('filename-display').textContent = file.name;
+            document.getElementById('filesize-display').textContent = formatFileSize(file.size);
+            
+            // 开始上传
+            startUpload();
+        }
+
+        async function startUpload() {
+            if (!currentFile) return;
+            
+            const form = new FormData();
+            form.append('file', currentFile);
+            
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: form });
+                const data = await res.json();
+                
+                if (!res.ok) throw new Error(data.detail || '上传失败');
+                
+                currentJobId = data.job_id;
+                startTime = Date.now();
+                
+                // 启动计时器
+                timerInterval = setInterval(updateTimer, 1000);
+                
+                // 连接 WebSocket
+                connectWebSocket(data.job_id);
+                
+            } catch (err) {
+                alert('上传失败: ' + err.message);
+                resetApp();
+            }
+        }
+
+        function updateTimer() {
+            if (!startTime) return;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById('stat-time').textContent = formatTime(elapsed);
+        }
+
+        function connectWebSocket(jobId) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/${jobId}`);
+            
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+            };
+            
+            ws.onmessage = (e) => {
+                const msg = JSON.parse(e.data);
+                handleMessage(msg);
+            };
+            
+            ws.onerror = (err) => {
+                console.error('WebSocket error:', err);
+            };
+            
+            ws.onclose = () => {
+                clearInterval(timerInterval);
+            };
+        }
+
+        function handleMessage(msg) {
+            switch(msg.type) {
+                case 'start':
+                    document.getElementById('stat-duration').textContent = formatTime(msg.data.duration);
+                    document.getElementById('status-text').textContent = '正在转录...';
+                    document.getElementById('empty-state')?.remove();
+                    break;
+                    
+                case 'info':
+                    document.getElementById('stat-lang').textContent = msg.data.language.toUpperCase();
+                    break;
+                    
+                case 'progress':
+                    const pct = msg.data.total > 0 
+                        ? Math.min((msg.data.current / msg.data.total * 100), 100).toFixed(1) 
+                        : 0;
+                    document.getElementById('progress-bar').style.width = pct + '%';
+                    document.getElementById('percent-text').textContent = pct + '%';
+                    document.getElementById('stat-segments').textContent = msg.data.segments;
+                    break;
+                    
+                case 'segment':
+                    addSegment(msg.data);
+                    break;
+                    
+                case 'complete':
+                    handleComplete(msg.data);
+                    break;
+                    
+                case 'error':
+                    handleError(msg.data);
+                    break;
+            }
+        }
+
+        function addSegment(data) {
+            const list = document.getElementById('preview-list');
+            const count = document.getElementById('preview-count');
+            
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-4 p-4 bg-white rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow animate-[fadeIn_0.3s_ease-out]';
+            div.innerHTML = `
+                <div class="flex-shrink-0 w-16 text-xs font-mono text-primary-600 bg-primary-50 rounded-lg py-1 px-2 text-center">
+                    ${formatTime(data.start)}
+                </div>
+                <div class="flex-1 text-sm text-gray-700 leading-relaxed">
+                    ${escapeHtml(data.text)}
+                </div>
+            `;
+            
+            list.appendChild(div);
+            list.scrollTop = list.scrollHeight;
+            
+            // 更新计数
+            const currentCount = list.querySelectorAll('.flex.items-start').length;
+            count.textContent = currentCount + ' 条';
+        }
+
+        function handleComplete(data) {
+            clearInterval(timerInterval);
+            
+            // 更新最终统计
+            document.getElementById('progress-bar').style.width = '100%';
+            document.getElementById('percent-text').textContent = '100%';
+            document.getElementById('status-text').textContent = '转录完成';
+            document.getElementById('status-text').className = 'font-medium text-green-600';
+            
+            document.getElementById('stat-time').textContent = data.processing_time.toFixed(1) + 's';
+            document.getElementById('stat-speed').textContent = data.realtime_factor.toFixed(2) + 'x';
+            document.getElementById('stat-segments').textContent = data.segments_count;
+            
+            // 更新徽章
+            const badge = document.getElementById('processing-badge');
+            badge.textContent = '已完成';
+            badge.className = 'px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium';
+            
+            // 显示下载按钮
+            showDownloads(data);
+        }
+
+        function showDownloads(data) {
+            const section = document.getElementById('download-section');
+            const container = document.getElementById('download-buttons');
+            
+            const formats = [
+                { id: 'srt', name: 'SRT 字幕', icon: '📝', color: 'bg-blue-50 text-blue-700 hover:bg-blue-100' },
+                { id: 'ass', name: 'ASS 字幕', icon: '🎨', color: 'bg-purple-50 text-purple-700 hover:bg-purple-100' },
+                { id: 'lrc', name: 'LRC 歌词', icon: '🎵', color: 'bg-pink-50 text-pink-700 hover:bg-pink-100' },
+                { id: 'txt', name: '纯文本', icon: '📄', color: 'bg-gray-50 text-gray-700 hover:bg-gray-100' },
+                { id: 'json', name: 'JSON 数据', icon: '🔧', color: 'bg-orange-50 text-orange-700 hover:bg-orange-100' }
+            ];
+            
+            container.innerHTML = formats.map(fmt => `
+                <a href="/download/${currentJobId}/${fmt.id}" 
+                   download
+                   class="flex items-center gap-2 px-4 py-3 rounded-xl ${fmt.color} transition-all duration-200 border border-transparent hover:scale-[1.02]">
+                    <span>${fmt.icon}</span>
+                    <span class="font-medium text-sm">${fmt.name}</span>
+                    <svg class="w-4 h-4 ml-auto opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                    </svg>
+                </a>
+            `).join('');
+            
+            section.classList.remove('hidden');
+        }
+
+        function handleError(message) {
+            clearInterval(timerInterval);
+            document.getElementById('status-text').textContent = '转录失败';
+            document.getElementById('status-text').className = 'font-medium text-red-600';
+            document.getElementById('processing-badge').className = 'hidden';
+            
+            alert('转录失败: ' + message);
+        }
+
+        function resetApp() {
+            // 清理状态
+            if (ws) ws.close();
+            clearInterval(timerInterval);
+            currentFile = null;
+            currentJobId = null;
+            startTime = null;
+            
+            // 重置 UI
+            document.getElementById('upload-section').classList.remove('hidden');
+            document.getElementById('processing-section').classList.add('hidden');
+            document.getElementById('download-section').classList.add('hidden');
+            
+            // 清空预览
+            document.getElementById('preview-list').innerHTML = `
+                <div id="empty-state" class="h-full flex flex-col items-center justify-center text-gray-400">
+                    <svg class="w-16 h-16 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path>
+                    </svg>
+                    <p>等待转录开始...</p>
+                </div>
+            `;
+            
+            // 重置统计
+            document.getElementById('progress-bar').style.width = '0%';
+            document.getElementById('percent-text').textContent = '0%';
+            document.getElementById('status-text').textContent = '准备转录...';
+            document.getElementById('status-text').className = 'font-medium text-primary-600';
+            ['lang', 'duration', 'segments', 'speed'].forEach(id => {
+                document.getElementById('stat-' + id).textContent = '-';
+            });
+            document.getElementById('stat-time').textContent = '-';
+            document.getElementById('preview-count').textContent = '0 条';
+            
+            // 重置徽章
+            const badge = document.getElementById('processing-badge');
+            badge.textContent = '处理中...';
+            badge.className = 'px-3 py-1 bg-primary-100 text-primary-700 rounded-full text-xs font-medium animate-pulse';
+            badge.classList.remove('hidden');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 检测 GPU 状态
+        fetch('/')
+            .then(() => {
+                // 服务正常，可以添加 GPU 检测逻辑
+            });
+    </script>
+</body>
+</html>

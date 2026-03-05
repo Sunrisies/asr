@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# UV specific
+uv.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Project specific - 上传的文件和生成的临时文件
+uploads/
+*.mp3
+*.mp4
+*.wav
+*.m4a
+*.flac
+*.ogg
+*.webm
+*.mov
+*.mkv
+*.srt
+*.ass
+*.lrc
+*.txt
+*.json
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Model cache (大文件)
+*.bin
+*.pt
+*.pth
+*.safetensors
+models/
+cache/
+
+# Test files
+test/
+tests/
+.pytest_cache/
+.coverage
+htmlcov/
