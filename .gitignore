@@ -43,7 +43,6 @@ desktop.ini
 
 # Project specific - 上传的文件和生成的临时文件
 uploads/
-*.mp3
 *.mp4
 *.wav
 *.m4a
@@ -80,3 +79,4 @@ tests/
 .pytest_cache/
 .coverage
 htmlcov/
+dir

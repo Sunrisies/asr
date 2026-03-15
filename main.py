@@ -37,7 +37,7 @@ active_jobs = {}
 
 def get_model_config():
     """自动检测并使用最佳配置"""
-    default_model = r"C:\Users\hover\.cache\modelscope\hub\models\pengzhendong\faster-whisper-large-v3-turbo"
+    default_model = r"F:\project\py\asr\dir"
     model_path = os.getenv("WHISPER_MODEL", default_model)
     
     # 强制环境变量优先
