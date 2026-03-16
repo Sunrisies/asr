@@ -128,6 +128,43 @@ python main.py
 
 服务默认运行在 `http://localhost:8000`
 
+## CPU 模式
+
+本项目支持 CPU 模式运行，适用于没有 GPU 的环境或需要节省 GPU 资源的场景。
+
+### CPU 模式特点
+
+- **计算类型**：使用 int8 量化，在 CPU 上获得最佳性能
+- **自动检测**：系统会自动检测并显示可用的 CPU 核心数
+- **性能优化**：针对 CPU 进行了专门优化，处理速度取决于 CPU 性能
+
+### 使用 CPU 模式
+
+在 `app.py` 中，`get_model_config()` 函数已配置为强制使用 CPU 模式。配置如下：
+
+```python
+def get_model_config():
+    """强制使用CPU模式"""
+    model_path = os.getenv("WHISPER_MODEL", "./dir")
+    
+    print("⚙️ 强制使用 CPU 模式（int8量化）")
+    print("   - 设备: CPU")
+    print("   - 计算类型: int8 (量化)")
+    print(f"   - CPU核心数: {os.cpu_count()}")
+    
+    return {
+        "model_path": model_path,
+        "device": "cpu",
+        "compute_type": "int8"  # CPU使用int8以获得最佳性能
+    }
+```
+
+### 性能建议
+
+- **多核 CPU**：使用多核 CPU 可显著提升处理速度
+- **模型选择**：CPU 模式推荐使用 `faster-whisper-small` 模型，速度更快
+- **内存要求**：建议至少 8GB 系统内存
+
 ## GPU 加速注意事项
 
 ### 硬件兼容性

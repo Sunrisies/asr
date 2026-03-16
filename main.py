@@ -37,7 +37,7 @@ active_jobs = {}
 
 def get_model_config():
     """自动检测并使用最佳配置"""
-    default_model = r"F:\project\py\asr\dir"
+    default_model = "./dir"
     model_path = os.getenv("WHISPER_MODEL", default_model)
     
     # 强制环境变量优先
